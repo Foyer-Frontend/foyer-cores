@@ -106,11 +106,18 @@ set(_SWAN_LRC_SRC ${_SWAN_LRC_EXTRA})
 # common/image.cpp), xxhash (system+texture hashing), miniz (PSF/PBP
 # decompression).
 # ---------------------------------------------------------------------------
+file(GLOB _SWAN_MINIZ_CANDIDATES "${_SWAN_DEP}/libchdr/deps/miniz-*")
+list(LENGTH _SWAN_MINIZ_CANDIDATES _swan_miniz_count)
+if (_swan_miniz_count GREATER 0)
+    list(GET _SWAN_MINIZ_CANDIDATES 0 _SWAN_MINIZ_DIR)
+else()
+    set(_SWAN_MINIZ_DIR ${_SWAN_DEP}/libchdr/deps/miniz-3.1.1)
+endif()
 set(_SWAN_VENDOR_SRC
     ${_SWAN_DEP}/stb/src/stb_image.c
     ${_SWAN_DEP}/stb/src/stb_image_resize.c
     ${_SWAN_DEP}/xxhash/src/xxhash.c
-    ${_SWAN_DEP}/libchdr/deps/miniz-3.1.1/miniz.c
+    ${_SWAN_MINIZ_DIR}/miniz.c
 )
 
 # ---------------------------------------------------------------------------
@@ -153,7 +160,7 @@ target_include_directories(core_swanstation PUBLIC
     ${_SWAN_SRC}/libretro
     ${_SWAN_DEP}/stb/include
     ${_SWAN_DEP}/xxhash/include
-    ${_SWAN_DEP}/libchdr/deps/miniz-3.1.1
+    ${_SWAN_MINIZ_DIR}
     ${_SWAN_DEP}/openbios
     ${_SWAN_LRC}/include
     ${_SWAN_GENINC}
@@ -167,6 +174,9 @@ target_compile_definitions(core_swanstation PUBLIC
     HAVE_STDINT_H=1
     # Tell libretro-common's memmap.h to skip <sys/mman.h> on Switch.
     INLINE=inline
+    # Upstream lockfree.h rejects std::atomic and requires a lock-free
+    # retro_atomic backend; GCC 15 aarch64 provides full __atomic_* builtins.
+    RETRO_ATOMIC_FORCE_GCC_NEW=1
 )
 
 target_compile_definitions(core_swanstation PRIVATE

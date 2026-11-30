@@ -124,6 +124,7 @@ set(_PCE_C
     ${_PCE_LR}/streams/file_stream.c
     ${_PCE_LR}/streams/file_stream_transforms.c
     ${_PCE_LR}/file/file_path.c
+    ${_PCE_LR}/file/file_path_io.c
     ${_PCE_LR}/file/retro_dirent.c
     ${_PCE_LR}/lists/string_list.c
     ${_PCE_LR}/lists/dir_list.c
@@ -140,7 +141,8 @@ set(_PCE_C
     ${_PCE_LR}/time/rtime.c
 )
 
-add_library(core_beetle_pce STATIC ${_PCE_CXX} ${_PCE_C})
+foyer_filter_existing_sources(_PCE_FILTERED ${_PCE_CXX} ${_PCE_C})
+add_library(core_beetle_pce STATIC ${_PCE_FILTERED})
 
 target_include_directories(core_beetle_pce PUBLIC
     ${_PCE}

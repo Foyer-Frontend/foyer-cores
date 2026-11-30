@@ -20,7 +20,7 @@ set(_VN_COMMON ${_VN}/libretro-common)
 # 2026 cleanup renamed every src/*.cpp + libretro/libretro.cpp to
 # plain .c (the code was already C-style — the rename matched
 # reality). Recipe tracks the new layout.
-add_library(core_vba_next STATIC
+set(_VN_ALL_SRC
     ${_VN}/src/gba.c
     ${_VN}/src/memory.c
     ${_VN}/src/sound.c
@@ -28,7 +28,7 @@ add_library(core_vba_next STATIC
     ${_VN}/src/thread.c
     ${_VN}/libretro/libretro.c
     # libretro-common compat (filestream_* + friends — vba-next's
-    # libretro.cpp calls these directly).
+    # libretro.c calls these directly).
     ${_VN_COMMON}/compat/compat_posix_string.c
     ${_VN_COMMON}/compat/compat_strcasestr.c
     ${_VN_COMMON}/compat/compat_strl.c
@@ -43,6 +43,8 @@ add_library(core_vba_next STATIC
     ${_VN_COMMON}/time/rtime.c
     ${_VN_COMMON}/vfs/vfs_implementation.c
 )
+foyer_filter_existing_sources(_VN_FILTERED ${_VN_ALL_SRC})
+add_library(core_vba_next STATIC ${_VN_FILTERED})
 target_include_directories(core_vba_next PUBLIC
     ${_VN}/src
     ${_VN}/libretro

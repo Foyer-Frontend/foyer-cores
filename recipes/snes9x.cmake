@@ -18,6 +18,7 @@ set(_S9X_COMM_C
     ${_S9X_LR}/libretro-common/compat/compat_strl.c
     ${_S9X_LR}/libretro-common/compat/fopen_utf8.c
     ${_S9X_LR}/libretro-common/encodings/encoding_utf.c
+    ${_S9X_LR}/libretro-common/encodings/encoding_crc32.c
     ${_S9X_LR}/libretro-common/encodings/encoding_deflate.c
     ${_S9X_LR}/libretro-common/file/file_path.c
     ${_S9X_LR}/libretro-common/file/file_path_io.c
@@ -93,6 +94,7 @@ target_compile_definitions(core_snes9x PRIVATE
     HAVE_STDINT_H=1
     RIGHTSHIFT_IS_SAR=1
     ALLOW_CPU_OVERCLOCK=1
+    SKIP_STDIO_REDEFINES=1
 )
 target_compile_options(core_snes9x PRIVATE -w)
 set_target_properties(core_snes9x PROPERTIES

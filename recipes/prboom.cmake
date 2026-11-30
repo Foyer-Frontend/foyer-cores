@@ -102,11 +102,9 @@ target_compile_definitions(core_prboom PRIVATE
     SWITCH=1
     NDEBUG=1
     RARCH_INTERNAL
-    # Mirrors upstream COREDEFINES — trans_stream_zlib + rpng need
-    # the zlib code paths on. No -lz: deps/miniz ships a zlib.h shim
-    # and miniz.c provides the zlib-compatible symbols, exactly like
-    # upstream's Makefile (which links no real zlib either).
-    HAVE_ZLIB=1
+    # Upstream trans_stream.c routes to built-in deflate_inflate_backend
+    # (trans_stream_deflate.c) when HAVE_ZLIB is not set — defining HAVE_ZLIB
+    # pulls an unshipped zlib_inflate_backend symbol. Keep HAVE_MINIZ=1 only.
     HAVE_MINIZ=1
 )
 

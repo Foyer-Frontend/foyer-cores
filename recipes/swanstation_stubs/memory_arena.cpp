@@ -80,7 +80,6 @@ void* MemoryArena::CreateViewPtr(size_t /*offset*/, size_t size, bool /*writable
   if (!p)
     return nullptr;
   std::memset(p, 0, size);
-  m_num_views.fetch_add(1);
   return p;
 }
 
@@ -94,7 +93,6 @@ bool MemoryArena::ReleaseViewPtr(void* address, size_t /*size*/)
   if (!address)
     return false;
   std::free(address);
-  m_num_views.fetch_sub(1);
   return true;
 }
 

@@ -14,7 +14,7 @@ set(_OP_O  ${_OP}/libopera)
 set(_OP_LR ${_OP}/libretro-common)
 set(_OP_DP ${_OP}/deps)
 
-add_library(core_opera STATIC
+set(_OP_ALL_SRC
     ${_OP}/cuefile.c
     ${_OP}/libretro.c
     ${_OP}/libretro_core_options.c
@@ -70,43 +70,30 @@ add_library(core_opera STATIC
     # libnx anyway.
     ${_OP_LR}/string/stdstring.c
     ${_OP_LR}/file/file_path.c
+    ${_OP_LR}/file/file_path_io.c
     ${_OP_LR}/file/retro_dirent.c
     ${_OP_LR}/lists/dir_list.c
     ${_OP_LR}/lists/string_list.c
     ${_OP_LR}/memmap/memalign.c
-    # libchdr + zlib + lzma
-    ${_OP_DP}/lzma-19.00/src/Alloc.c
-    ${_OP_DP}/lzma-19.00/src/Bra86.c
-    ${_OP_DP}/lzma-19.00/src/BraIA64.c
-    ${_OP_DP}/lzma-19.00/src/CpuArch.c
-    ${_OP_DP}/lzma-19.00/src/Delta.c
-    ${_OP_DP}/lzma-19.00/src/LzFind.c
-    ${_OP_DP}/lzma-19.00/src/Lzma86Dec.c
-    ${_OP_DP}/lzma-19.00/src/Lzma86Enc.c
-    ${_OP_DP}/lzma-19.00/src/LzmaDec.c
-    ${_OP_DP}/lzma-19.00/src/LzmaEnc.c
-    ${_OP_DP}/lzma-19.00/src/Sort.c
-    ${_OP_DP}/libchdr/src/libchdr_bitstream.c
-    ${_OP_DP}/libchdr/src/libchdr_cdrom.c
-    ${_OP_DP}/libchdr/src/libchdr_chd.c
-    ${_OP_DP}/libchdr/src/libchdr_flac.c
-    ${_OP_DP}/libchdr/src/libchdr_huffman.c
-    ${_OP_DP}/zlib-1.3.1.2/adler32.c
-    ${_OP_DP}/zlib-1.3.1.2/crc32.c
-    ${_OP_DP}/zlib-1.3.1.2/inffast.c
-    ${_OP_DP}/zlib-1.3.1.2/inflate.c
-    ${_OP_DP}/zlib-1.3.1.2/inftrees.c
-    ${_OP_DP}/zlib-1.3.1.2/zutil.c
+    # Clean-room rchd CHD reader + boot ROM inflate (upstream dropped deps/)
+    ${_OP_LR}/formats/chd/rchd.c
+    ${_OP_LR}/encodings/encoding_huffman.c
+    ${_OP_LR}/encodings/encoding_rzstd.c
+    ${_OP_LR}/encodings/encoding_xxh64.c
+    ${_OP_LR}/encodings/encoding_crc32.c
+    ${_OP_LR}/encodings/encoding_deflate.c
+    ${_OP_LR}/vfs/vfs_prefetch.c
+    ${_OP_LR}/formats/7z/r7z_lzma.c
+    ${_OP_LR}/formats/flac/rflac.c
+    ${_OP_LR}/features/features_cpu.c
 )
+foyer_filter_existing_sources(_OP_FILTERED ${_OP_ALL_SRC})
+add_library(core_opera STATIC ${_OP_FILTERED})
 
 target_include_directories(core_opera PUBLIC
     ${_OP}
     ${_OP_O}
     ${_OP_LR}/include
-    ${_OP_DP}
-    ${_OP_DP}/lzma-19.00/include
-    ${_OP_DP}/libchdr/include
-    ${_OP_DP}/zlib-1.3.1.2
 )
 
 target_compile_definitions(core_opera PRIVATE
@@ -117,7 +104,12 @@ target_compile_definitions(core_opera PRIVATE
     HAVE_STDLIB_H=1
     HAVE_SYS_PARAM_H=1
     HAVE_CHD=1
-    _7ZIP_ST=1
+    HAVE_RCHD=1
+    HAVE_RCHD_DEFLATE=1
+    HAVE_RCHD_LZMA=1
+    HAVE_RCHD_FLAC=1
+    HAVE_RCHD_ZSTD=1
+    HAVE_RFLAC=1
     DR_FLAC_NO_STDIO=1
     INLINE=inline
     STATIC_LINKING=1

@@ -33,9 +33,11 @@ set(_VB_CXX
     ${_VB_M}/hw_cpu/v810/v810_cpu.cpp
     ${_VB_M}/mempatcher.cpp
     ${_VB}/libretro.cpp
+    ${_VB}/libretro_vr.cpp
 )
 
-add_library(core_beetle_vb STATIC ${_VB_C} ${_VB_CXX})
+foyer_filter_existing_sources(_VB_FILTERED ${_VB_C} ${_VB_CXX})
+add_library(core_beetle_vb STATIC ${_VB_FILTERED})
 
 target_include_directories(core_beetle_vb PUBLIC
     ${_VB}

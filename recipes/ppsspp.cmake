@@ -40,10 +40,14 @@ include(ExternalProject)
 # so the default `git submodule update --init --recursive` fails on
 # ffmpeg / libretro-common / etc. We init the subset we actually need
 # manually below, with full-depth clones.
+# Pinned to tico-ppsspp's last libretro/GLES2+glad commit before upstream
+# renamed master -> main and migrated to standalone Vulkan-only (which
+# removed dep/glad and ext/naett). Standalone Vulkan PPSSPP is built
+# separately via the ppsspp_standalone job from Foyer-Frontend/foyer-ppsspp.
 FetchContent_Declare(libretro_ppsspp
     GIT_REPOSITORY         https://github.com/ticohq/tico-ppsspp.git
-    GIT_TAG                master
-    GIT_SHALLOW            TRUE
+    GIT_TAG                4d94dee34aac7eef334abf6bcb15649a808b2e39
+    GIT_SHALLOW            FALSE
     GIT_SUBMODULES_RECURSE FALSE
     GIT_SUBMODULES         ""
     # Once populated, don't re-run git's update step on subsequent

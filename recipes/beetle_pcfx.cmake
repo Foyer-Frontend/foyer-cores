@@ -93,15 +93,26 @@ set(_FX_C
     ${_FX_DP}/libchdr/src/libchdr_chd.c
     ${_FX_DP}/libchdr/src/libchdr_flac.c
     ${_FX_DP}/libchdr/src/libchdr_huffman.c
+    ${_FX_DP}/zstd/lib/common/entropy_common.c
+    ${_FX_DP}/zstd/lib/common/error_private.c
+    ${_FX_DP}/zstd/lib/common/fse_decompress.c
+    ${_FX_DP}/zstd/lib/common/zstd_common.c
+    ${_FX_DP}/zstd/lib/common/xxhash.c
+    ${_FX_DP}/zstd/lib/decompress/huf_decompress.c
+    ${_FX_DP}/zstd/lib/decompress/zstd_ddict.c
+    ${_FX_DP}/zstd/lib/decompress/zstd_decompress.c
+    ${_FX_DP}/zstd/lib/decompress/zstd_decompress_block.c
     ${_FX_DP}/zlib-1.2.11/adler32.c
     ${_FX_DP}/zlib-1.2.11/crc32.c
     ${_FX_DP}/zlib-1.2.11/inffast.c
     ${_FX_DP}/zlib-1.2.11/inflate.c
     ${_FX_DP}/zlib-1.2.11/inftrees.c
+    ${_FX_DP}/zlib-1.2.11/zutil.c
     # libretro-common
     ${_FX_LR}/streams/file_stream.c
     ${_FX_LR}/streams/file_stream_transforms.c
     ${_FX_LR}/file/file_path.c
+    ${_FX_LR}/file/file_path_io.c
     ${_FX_LR}/file/retro_dirent.c
     ${_FX_LR}/lists/string_list.c
     ${_FX_LR}/lists/dir_list.c
@@ -118,7 +129,8 @@ set(_FX_C
     ${_FX_LR}/time/rtime.c
 )
 
-add_library(core_beetle_pcfx STATIC ${_FX_CXX} ${_FX_C})
+foyer_filter_existing_sources(_FX_FILTERED ${_FX_CXX} ${_FX_C})
+add_library(core_beetle_pcfx STATIC ${_FX_FILTERED})
 
 target_include_directories(core_beetle_pcfx PUBLIC
     ${_FX}
@@ -131,6 +143,7 @@ target_include_directories(core_beetle_pcfx PUBLIC
     ${_FX_LR}/include
     ${_FX_DP}/lzma-19.00/include
     ${_FX_DP}/libchdr/include
+    ${_FX_DP}/zstd/lib
     ${_FX_DP}/zlib-1.2.11
 )
 
@@ -151,6 +164,7 @@ target_compile_definitions(core_beetle_pcfx PRIVATE
     NEED_TREMOR=1
     HAVE_CHD=1
     _7ZIP_ST=1
+    ZSTD_DISABLE_ASM=1
     WANT_STEREO_SOUND=1
     WANT_PCFX_EMU=1
     SIZEOF_DOUBLE=8

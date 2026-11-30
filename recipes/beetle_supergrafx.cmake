@@ -76,31 +76,19 @@ set(_SG_C
     ${_SG_M}/tremor/synthesis.c
     ${_SG_M}/tremor/vorbisfile.c
     ${_SG_M}/tremor/window.c
-    # libchdr + zlib + lzma (no zstd in supergrafx deps)
-    ${_SG_DP}/lzma-19.00/src/Alloc.c
-    ${_SG_DP}/lzma-19.00/src/Bra86.c
-    ${_SG_DP}/lzma-19.00/src/BraIA64.c
-    ${_SG_DP}/lzma-19.00/src/CpuArch.c
-    ${_SG_DP}/lzma-19.00/src/Delta.c
-    ${_SG_DP}/lzma-19.00/src/LzFind.c
-    ${_SG_DP}/lzma-19.00/src/Lzma86Dec.c
-    ${_SG_DP}/lzma-19.00/src/LzmaDec.c
-    ${_SG_DP}/lzma-19.00/src/LzmaEnc.c
-    ${_SG_DP}/libchdr/src/libchdr_bitstream.c
-    ${_SG_DP}/libchdr/src/libchdr_cdrom.c
-    ${_SG_DP}/libchdr/src/libchdr_chd.c
-    ${_SG_DP}/libchdr/src/libchdr_flac.c
-    ${_SG_DP}/libchdr/src/libchdr_huffman.c
-    ${_SG_DP}/zlib-1.2.11/adler32.c
-    ${_SG_DP}/zlib-1.2.11/crc32.c
-    ${_SG_DP}/zlib-1.2.11/inffast.c
-    ${_SG_DP}/zlib-1.2.11/inflate.c
-    ${_SG_DP}/zlib-1.2.11/inftrees.c
-    ${_SG_DP}/zlib-1.2.11/zutil.c
+    # Clean-room rchd CHD reader (upstream replaced deps/libchdr+lzma+zlib)
+    ${_SG_CD}/chd_image.c
+    ${_SG_LR}/formats/chd/rchd.c
+    ${_SG_LR}/encodings/encoding_huffman.c
+    ${_SG_LR}/encodings/encoding_rzstd.c
+    ${_SG_LR}/encodings/encoding_deflate.c
+    ${_SG_LR}/formats/7z/r7z_lzma.c
+    ${_SG_LR}/formats/flac/rflac.c
     # libretro-common
     ${_SG_LR}/streams/file_stream.c
     ${_SG_LR}/streams/file_stream_transforms.c
     ${_SG_LR}/file/file_path.c
+    ${_SG_LR}/file/file_path_io.c
     ${_SG_LR}/file/retro_dirent.c
     ${_SG_LR}/lists/string_list.c
     ${_SG_LR}/lists/dir_list.c
@@ -110,13 +98,15 @@ set(_SG_C
     ${_SG_LR}/compat/compat_strcasestr.c
     ${_SG_LR}/compat/fopen_utf8.c
     ${_SG_LR}/encodings/encoding_utf.c
+    ${_SG_LR}/encodings/encoding_crc32.c
     ${_SG_LR}/vfs/vfs_implementation.c
     ${_SG_LR}/memmap/memalign.c
     ${_SG_LR}/string/stdstring.c
     ${_SG_LR}/time/rtime.c
 )
 
-add_library(core_beetle_supergrafx STATIC ${_SG_CXX} ${_SG_C})
+foyer_filter_existing_sources(_SG_FILTERED ${_SG_CXX} ${_SG_C})
+add_library(core_beetle_supergrafx STATIC ${_SG_FILTERED})
 
 target_include_directories(core_beetle_supergrafx PUBLIC
     ${_SG}
@@ -127,9 +117,6 @@ target_include_directories(core_beetle_supergrafx PUBLIC
     ${_SG_M}/hw_cpu
     ${_SG_M}/hw_misc
     ${_SG_LR}/include
-    ${_SG_DP}/lzma-19.00/include
-    ${_SG_DP}/libchdr/include
-    ${_SG_DP}/zlib-1.2.11
 )
 
 target_compile_definitions(core_beetle_supergrafx PRIVATE
@@ -147,7 +134,13 @@ target_compile_definitions(core_beetle_supergrafx PRIVATE
     WANT_16BPP=1
     NEED_TREMOR=1
     HAVE_CHD=1
-    _7ZIP_ST=1
+    HAVE_RCHD=1
+    HAVE_RCHD_DEFLATE=1
+    HAVE_RCHD_LZMA=1
+    HAVE_RCHD_FLAC=1
+    HAVE_RCHD_ZSTD=1
+    HAVE_RFLAC=1
+    HAVE_RZSTD=1
     WANT_STEREO_SOUND=1
     SIZEOF_DOUBLE=8
     MEDNAFEN_VERSION=\"foyer-0.3\"

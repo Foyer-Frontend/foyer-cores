@@ -28,6 +28,7 @@ set(_C32_C
     ${_C32}/cap32/asic.c
     ${_C32}/cap32/z80.c
     ${_C32}/cap32/kbdauto.c
+    ${_C32}/cap32/lightgun/lightgun.c
     ${_C32}/cap32/lightgun/gunstick.c
     ${_C32}/cap32/lightgun/phaser.c
     ${_C32}/libretro/microui/microui.c
@@ -58,6 +59,12 @@ set(_C32_C
     # libretro-common subset (upstream gates these on STATIC_LINKING != 1
     # but our player binary doesn't supply them either).
     ${_C32_LRC}/file/file_path.c
+    ${_C32_LRC}/file/file_path_io.c
+    ${_C32_LRC}/file/retro_dirent.c
+    ${_C32_LRC}/streams/file_stream.c
+    ${_C32_LRC}/streams/file_stream_transforms.c
+    ${_C32_LRC}/vfs/vfs_implementation.c
+    ${_C32_LRC}/compat/fopen_utf8.c
     ${_C32_LRC}/string/stdstring.c
     ${_C32_LRC}/compat/compat_strl.c
     ${_C32_LRC}/encodings/encoding_utf.c
@@ -65,7 +72,8 @@ set(_C32_C
     ${_C32_LRC}/memmap/memalign.c
 )
 
-add_library(core_caprice32 STATIC ${_C32_C})
+foyer_filter_existing_sources(_C32_FILTERED ${_C32_C})
+add_library(core_caprice32 STATIC ${_C32_FILTERED})
 
 target_include_directories(core_caprice32 PUBLIC
     ${_C32}

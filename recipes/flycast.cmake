@@ -19,10 +19,14 @@
 
 include(FetchContent)
 
+# Pinned to the last verified C++ commit before upstream's Nov 2026 C rewrite
+# (which removed core/libretro/vmem_utils.cpp, core/network/naomi_network.cpp,
+# and renamed core/*.cpp -> core/*.c). GIT_SHALLOW FALSE so FetchContent can
+# fetch the specific SHA cleanly.
 FetchContent_Declare(libretro_flycast
     GIT_REPOSITORY https://github.com/libretro/flycast.git
-    GIT_TAG        master
-    GIT_SHALLOW    TRUE)
+    GIT_TAG        45bd2f4e59708a7c16a5bb1cb90a94d1b39e330d
+    GIT_SHALLOW    FALSE)
 FetchContent_MakeAvailable(libretro_flycast)
 
 set(_FC_DIR        ${libretro_flycast_SOURCE_DIR})

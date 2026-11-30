@@ -40,6 +40,23 @@ if (NOT EXISTS ${_VJ}/src/core/version.h)
 endif()
 set(_VJ_S  ${_VJ}/src)
 set(_VJ_LR ${_VJ}/libretro-common)
+set(_VJ_CHDR ${_VJ}/deps/libchdr)
+file(GLOB _VJ_LZMA_DIR "${_VJ_CHDR}/deps/lzma-*/include")
+file(GLOB _VJ_MINIZ_DIR "${_VJ_CHDR}/deps/miniz-*")
+file(GLOB _VJ_ZSTD_DIR "${_VJ_CHDR}/deps/zstd-*")
+
+# foyer_shared already links devkitPro's portlibs libzstd.a; unity.c's
+# inline `#include "deps/zstd-*/zstddeclib.c"` causes duplicate ZSTD_*
+# definitions at link time. Strip that single include idempotently so
+# libchdr resolves ZSTD_* from libzstd.a.
+if (EXISTS "${_VJ_CHDR}/unity.c")
+    file(READ "${_VJ_CHDR}/unity.c" _vj_unity)
+    string(REGEX REPLACE
+        "#include \"deps/zstd-[^\"]+/zstddeclib\\.c\""
+        "/* zstddeclib.c stripped by foyer-cores: foyer_shared links portlibs libzstd.a */"
+        _vj_unity "${_vj_unity}")
+    file(WRITE "${_VJ_CHDR}/unity.c" "${_vj_unity}")
+endif()
 
 file(GLOB_RECURSE _VJ_ALL_C "${_VJ_S}/*.c" "${_VJ_S}/*.cpp")
 list(FILTER _VJ_ALL_C EXCLUDE REGEX ".*blitter_simd_(sse2|scalar).*")
@@ -47,6 +64,7 @@ file(GLOB _VJ_LIBRETRO_C "${_VJ}/*.c")
 set(_VJ_CORE_SRC
     ${_VJ_LIBRETRO_C}
     ${_VJ_ALL_C}
+    ${_VJ_CHDR}/unity.c
 )
 set(_VJ_COMM_SRC
     ${_VJ_LR}/compat/compat_strcasestr.c
@@ -83,8 +101,13 @@ target_include_directories(core_virtualjaguar PUBLIC
     ${_VJ_S}/jerry
     ${_VJ_S}/cd
     ${_VJ_S}/bios
+    ${_VJ_S}/debug
     ${_VJ_S}/m68000
     ${_VJ_LR}/include
+    ${_VJ_CHDR}/include
+    ${_VJ_LZMA_DIR}
+    ${_VJ_MINIZ_DIR}
+    ${_VJ_ZSTD_DIR}
 )
 
 target_compile_definitions(core_virtualjaguar PRIVATE
@@ -94,6 +117,11 @@ target_compile_definitions(core_virtualjaguar PRIVATE
     RARCH_INTERNAL
     INLINE=inline
     STATIC_LINKING=1
+    _7ZIP_ST=1
+    MINIZ_DEFLATE_APIS=1
+    WANT_RAW_DATA_SECTOR=1
+    WANT_SUBCODE=1
+    VERIFY_BLOCK_CRC=1
     NDEBUG=1
 )
 
