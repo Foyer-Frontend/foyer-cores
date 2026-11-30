@@ -299,10 +299,9 @@ target_compile_definitions(core_puae PRIVATE
 target_compile_options(core_puae PRIVATE -w -fno-strict-aliasing -ffast-math)
 
 # gz_uncompress in libretro-glue.c calls gzread/gzerror/gzclose from
-# zlib's gzio. We don't compile zlib ourselves (deps/libz/ has only
-# unzip.c + ioapi.c, not the gzio bits), so route the link to
-# devkitPro's portlibs zlib via -lz.
-target_link_libraries(core_puae PUBLIC -lz)
+# zlib's gzio, and libchdr_chd.c includes <zlib.h>. Link ZLIB::ZLIB
+# (not bare -lz) so devkitPro's portlibs include dir is propagated too.
+target_link_libraries(core_puae PUBLIC ZLIB::ZLIB)
 
 set_target_properties(core_puae PROPERTIES
     C_STANDARD 99 C_EXTENSIONS ON

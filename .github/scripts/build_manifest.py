@@ -93,6 +93,16 @@ def main() -> int:
     p.add_argument("--artifacts-dir", required=True, type=Path)
     p.add_argument("--prev-manifest", type=Path)
     p.add_argument("--out", required=True, type=Path)
+    p.add_argument(
+        "--require-prev",
+        action="store_true",
+        help="Fail if --prev-manifest is missing or empty (prevents accidental manifest wipe on transient 5xx).",
+    )
+    p.add_argument(
+        "--allow-shrink",
+        action="store_true",
+        help="Allow total core count to drop by more than 5 compared to --prev-manifest.",
+    )
     args = p.parse_args()
 
     prev: dict[str, Any] = {}
@@ -104,6 +114,12 @@ def main() -> int:
             prev = {}
 
     prev_by_name = {c["name"]: c for c in prev.get("cores", []) if "name" in c}
+    if args.require_prev and not prev_by_name:
+        print(
+            "build_manifest: ERROR: --require-prev set but previous manifest is missing or has 0 cores",
+            file=sys.stderr,
+        )
+        return 1
 
     cores_out: list[dict[str, Any]] = []
     counts = {"fresh": 0, "inherit": 0, "drop": 0}
@@ -149,6 +165,18 @@ def main() -> int:
             counts["inherit"] += 1
         else:
             counts["drop"] += 1
+
+    if (
+        prev_by_name
+        and not args.allow_shrink
+        and len(cores_out) < len(prev_by_name) - 5
+    ):
+        print(
+            f"build_manifest: ERROR: refusing to shrink manifest from "
+            f"{len(prev_by_name)} to {len(cores_out)} cores (pass --allow-shrink to override)",
+            file=sys.stderr,
+        )
+        return 1
 
     out_doc = {
         "version": args.tag,

@@ -243,7 +243,8 @@ jobs:
           # jq isn't guaranteed to be installed inside the builder
           # container, so parse with a tiny python helper script
           # (python3 ships in devkitPro's debian base).
-          if curl -fsSL -o prev_manifest.json "${{ needs.plan.outputs.prev_manifest_url }}"; then
+          if curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 \
+              -o prev_manifest.json "${{ needs.plan.outputs.prev_manifest_url }}"; then
             lookup=foyer-cores/.github/scripts/manifest_lookup.py
             prev_fp=$(python3 "$lookup" prev_manifest.json "${{ matrix.core }}" upstream_fingerprint)
             prev_recipe_sha=$(python3 "$lookup" prev_manifest.json "${{ matrix.core }}" recipe_sha)
@@ -391,10 +392,10 @@ jobs:
           set -e
           git config --global --add safe.directory '*'
           head=$(git ls-remote https://github.com/Foyer-Frontend/foyer-dolphin.git HEAD | cut -f1)
-          prev=$(curl -fsSL "${{ needs.plan.outputs.prev_manifest_url }}" 2>/dev/null \
+          prev=$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 "${{ needs.plan.outputs.prev_manifest_url }}" 2>/dev/null \
                  | python3 -c 'import json,sys;d=json.load(sys.stdin);print(next((c.get("upstream_fingerprint","") for c in d.get("cores",[]) if c.get("name")=="dolphin"),""))' \
                  2>/dev/null || echo "")
-          force='${{ inputs.force_rebuild_all }}'
+          force='${{ needs.plan.outputs.force_rebuild }}'
           if [ "$head" != "$prev" ] || [ "$force" = "true" ]; then
             echo "should_build=true" >> "$GITHUB_OUTPUT"
             echo "build: head=$head prev=$prev"
@@ -456,10 +457,10 @@ jobs:
           set -e
           git config --global --add safe.directory '*'
           head=$(git ls-remote https://github.com/Foyer-Frontend/foyer-ppsspp.git HEAD | cut -f1)
-          prev=$(curl -fsSL "${{ needs.plan.outputs.prev_manifest_url }}" 2>/dev/null \
+          prev=$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 "${{ needs.plan.outputs.prev_manifest_url }}" 2>/dev/null \
                  | python3 -c 'import json,sys;d=json.load(sys.stdin);print(next((c.get("upstream_fingerprint","") for c in d.get("cores",[]) if c.get("name")=="ppsspp-standalone"),""))' \
                  2>/dev/null || echo "")
-          force='${{ inputs.force_rebuild_all }}'
+          force='${{ needs.plan.outputs.force_rebuild }}'
           if [ "$head" != "$prev" ] || [ "$force" = "true" ]; then
             echo "should_build=true" >> "$GITHUB_OUTPUT"
           else
@@ -518,64 +519,41 @@ jobs:
         run: |
           cd ppsspp
           export MESA_NVK_DIR=/nvk-build
-          # Diagnostic: list NVK layout before search (helps when image changes)
-          echo "--- NVK layout diagnostic ---"
-          ls -lh /nvk-build/src/nouveau/vulkan/libvulkan.a 2>&1 | head -n 3 || true
-          ls -lh /nvk-mesa/src/nouveau/vulkan/libvulkan.a 2>&1 | head -n 3 || true
-          echo "nm check for merged libvulkan.a:"
-          nm /nvk-build/src/nouveau/vulkan/libvulkan.a 2>&1 | grep -q vkGetInstanceProcAddr && echo "  merged HAS vkGetInstanceProcAddr" || echo "  merged MISSING vkGetInstanceProcAddr"
-          echo "--- searching for HAS archive ---"
-          # Use +e for the search — set -e + pipefail would abort on nm/find non-zero
+          # Use the cross nm (host nm may fail on aarch64 archives) and
+          # follow symlinks (-L) because /nvk-build -> /nvk-mesa. Keep
+          # the probe under +e/+o pipefail so early pipe closes never
+          # trigger SIGPIPE (exit 141) before build_ppsspp_tico_nro.sh.
+          NM_BIN=$(command -v aarch64-none-elf-nm || echo nm)
           set +e
           set +o pipefail
           found=""
           for cand in /nvk-build/src/nouveau/vulkan/libvulkan.a /nvk-mesa/src/nouveau/vulkan/libvulkan.a; do
-            if [ -f "$cand" ] && nm "$cand" 2>/dev/null | grep -q vkGetInstanceProcAddr; then
-              found="$cand"; echo "found via direct HAS check: $cand"; break
+            if [ -f "$cand" ] && "$NM_BIN" "$cand" 2>/dev/null | grep -q vkGetInstanceProcAddr; then
+              found="$cand"
+              echo "found NVK libvulkan.a with vkGetInstanceProcAddr: $cand"
+              break
             fi
           done
           if [ -z "$found" ]; then
-            tmp=$(find /nvk-build /nvk-mesa /work/mb -name "libvulkan*.a" 2>/dev/null | head -n 20)
-            echo "libvulkan*.a candidates: $tmp"
-            for f in $tmp; do
-              if nm "$f" 2>/dev/null | grep -q vkGetInstanceProcAddr; then found="$f"; echo "found via libvulkan*.a HAS: $f"; break; fi
-            done
+            while IFS= read -r f; do
+              [ -f "$f" ] || continue
+              if "$NM_BIN" "$f" 2>/dev/null | grep -q vkGetInstanceProcAddr; then
+                found="$f"
+                echo "found libvulkan archive with vkGetInstanceProcAddr: $f"
+                break
+              fi
+            done < <(find -L /nvk-build /nvk-mesa /work/mb -name "libvulkan*.a" 2>/dev/null)
           fi
-          if [ -z "$found" ]; then
-            tmp=$(find /nvk-build /nvk-mesa -name "*.a" 2>/dev/null | head -n 30)
-            echo "all *.a count: $(echo "$tmp" | wc -w) first 5: $(echo "$tmp" | head -n 5 | tr '\n' ' ')"
-            for f in $tmp; do
-              if nm "$f" 2>/dev/null | grep -q vkGetInstanceProcAddr; then found="$f"; echo "found via any *.a HAS: $f"; break; fi
-            done
-          fi
-          if [ -z "$found" ]; then
-            tmp=$(find /opt/devkitpro -name "*.a" 2>/dev/null | head -n 20)
-            echo "devkitPro *.a candidates: $tmp"
-            for f in $tmp; do
-              if nm "$f" 2>/dev/null | grep -q vkGetInstanceProcAddr; then found="$f"; echo "found via devkitPro HAS: $f"; break; fi
-            done
-          fi
-          echo "final found=[$found]"
           set -e
           set -o pipefail
           if [ -n "$found" ]; then
             export SWITCH_VULKAN_LIBRARY="$found"
-            echo "SWITCH_VULKAN_LIBRARY: $found ($(stat -c%s "$found" 2>/dev/null || stat -f%z "$found" 2>/dev/null || echo unknown) bytes) HAS vkGetInstanceProcAddr"
+          elif [ -f /nvk-build/src/nouveau/vulkan/libvulkan.a ]; then
+            # foyer-ppsspp (commit 88d2960+) provides a loaderless
+            # vkGetInstanceProcAddr stub when NVK's archive omits it.
+            export SWITCH_VULKAN_LIBRARY=/nvk-build/src/nouveau/vulkan/libvulkan.a
+            echo "using /nvk-build/src/nouveau/vulkan/libvulkan.a (relying on foyer-ppsspp vkGetInstanceProcAddr stub)"
           else
-            echo "No HAS archive found — leaving SWITCH_VULKAN_LIBRARY unset to use devkitPro fallback (may still fail but will show find_library path)"
-            echo "--- diagnostics: all .a under /nvk-build (first 20) ---"
-            find /nvk-build -name "*.a" 2>/dev/null | head -n 20 | while read -r f; do
-              sz=$(stat -c%s "$f" 2>/dev/null || stat -f%z "$f" 2>/dev/null || echo ?)
-              has=$(nm "$f" 2>/dev/null | grep -q vkGetInstanceProcAddr && echo HAS || echo miss)
-              # also try aarch64 nm
-              has2=$(aarch64-none-elf-nm "$f" 2>/dev/null | grep -q vkGetInstanceProcAddr && echo HAS2 || echo miss2)
-              echo "$has/$has2 $f ($sz)"
-            done | head -n 30
-            echo "--- diagnostics: /opt/devkitpro ---"
-            find /opt/devkitpro -name "*.a" 2>/dev/null | head -n 20 | while read -r f; do
-              if nm "$f" 2>/dev/null | grep -q vkGetInstanceProcAddr; then echo "HAS $f"; else echo "miss $f"; fi
-            done | head -n 20
-            # Do not export SWITCH_VULKAN_LIBRARY — let build script use find_library fallback
             unset SWITCH_VULKAN_LIBRARY || true
           fi
           export LDFLAGS="-Wl,--wrap=open -Wl,--wrap=close -Wl,--wrap=stat -Wl,--wrap=lstat"
@@ -619,33 +597,57 @@ jobs:
           merge-multiple: true
 
       - name: Fetch previous manifest
+        id: prev
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # 404 is fine for the first release — script handles missing prev.
+          set -e
           mkdir -p prev
-          curl -fsSL -o prev/manifest.json \
-            "${{ needs.plan.outputs.prev_manifest_url }}" || echo "no prior manifest"
+          has_release=$(gh release list --repo "${{ github.repository }}" --limit 1 --json tagName --jq 'length')
+          echo "has_release=$has_release" >> "$GITHUB_OUTPUT"
+          if [ "$has_release" -gt 0 ]; then
+            # A prior release exists — NEVER silently treat a transient 504/502
+            # as "first release", which would drop every inherited core from
+            # manifest.json (as happened on 2026.11.08).
+            curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 \
+              -o prev/manifest.json \
+              "${{ needs.plan.outputs.prev_manifest_url }}"
+            jq -e '.cores | length > 0' prev/manifest.json >/dev/null
+          else
+            echo "no prior release yet"
+          fi
 
       - name: Build combined manifest
+        id: manifest
         run: |
+          set -e
           mkdir -p out
           # Copy freshly built nros into out/ — those get attached to the
           # release. Inherited entries don't need their nro re-uploaded; the
           # manifest URL already points at the older release.
           [ -d artifacts ] && cp -v artifacts/foyer-*.nro out/ 2>/dev/null || true
 
-          python3 .github/scripts/build_manifest.py \
-            --tag "${{ needs.plan.outputs.tag }}" \
-            --repo "${{ github.repository }}" \
-            --recipes-dir recipes \
-            --artifacts-dir artifacts \
-            --prev-manifest prev/manifest.json \
+          manifest_args=(
+            --tag "${{ needs.plan.outputs.tag }}"
+            --repo "${{ github.repository }}"
+            --recipes-dir recipes
+            --artifacts-dir artifacts
+            --prev-manifest prev/manifest.json
             --out out/manifest.json
-
-          if ls out/*.nro >/dev/null 2>&1; then
-            ( cd out && sha256sum foyer-*.nro > sha256sums.txt )
-          else
-            touch out/sha256sums.txt
+          )
+          if [ "${{ steps.prev.outputs.has_release }}" -gt 0 ]; then
+            manifest_args+=(--require-prev)
           fi
+
+          python3 .github/scripts/build_manifest.py "${manifest_args[@]}"
+
+          if ls out/foyer-*.nro >/dev/null 2>&1; then
+            ( cd out && sha256sum foyer-*.nro > sha256sums.txt )
+          fi
+          fresh=$(jq -r --arg t "${{ needs.plan.outputs.tag }}" '[.cores[]|select(.last_built_tag==$t)]|length' out/manifest.json)
+          total=$(jq -r '.cores|length' out/manifest.json)
+          echo "fresh=$fresh" >> "$GITHUB_OUTPUT"
+          echo "total=$total" >> "$GITHUB_OUTPUT"
           echo '--- manifest summary ---'
           jq '{version, total: (.cores|length), fresh: [.cores[]|select(.last_built_tag=="${{ needs.plan.outputs.tag }}")]|length}' out/manifest.json
 
@@ -655,25 +657,40 @@ jobs:
         run: |
           set -e
           tag='${{ needs.plan.outputs.tag }}'
+          fresh='${{ steps.manifest.outputs.fresh }}'
+          total='${{ steps.manifest.outputs.total }}'
+
+          # On scheduled nightlies, skip cutting an empty release when 0 cores
+          # rebuilt — avoids empty daily release spam and GitHub's HTTP 400 on
+          # 0-byte sha256sums.txt uploads.
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$fresh" -eq 0 ]; then
+            echo "No cores rebuilt on scheduled run ($total inherited) — skipping release publish"
+            exit 0
+          fi
+
           # Title surfaces the fresh-vs-inherit split so the release index is
           # informative at a glance.
-          fresh=$(jq -r --arg t "$tag" '[.cores[]|select(.last_built_tag==$t)]|length' out/manifest.json)
-          total=$(jq -r '.cores|length' out/manifest.json)
           title="$tag — $fresh of $total cores rebuilt"
+
+          # Never pass a 0-byte file to gh release create/upload — GitHub's
+          # uploads API rejects 0-byte assets with HTTP 400: Bad Content-Length.
+          args=(out/manifest.json)
+          if [ -s out/sha256sums.txt ]; then
+            args+=(out/sha256sums.txt)
+          fi
+          if ls out/foyer-*.nro >/dev/null 2>&1; then
+            args+=(out/foyer-*.nro)
+          fi
 
           # For schedule / dispatch the ref isn't a tag, so we create one
           # pointing at the workflow's commit. For push events the tag
           # already exists; gh release create errors if we try again — use
           # gh release upload + edit instead.
           if gh release view "$tag" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            gh release upload "$tag" out/manifest.json out/sha256sums.txt out/*.nro \
-              --clobber --repo "${{ github.repository }}" || true
+            gh release upload "$tag" "${args[@]}" \
+              --clobber --repo "${{ github.repository }}"
             gh release edit "$tag" --title "$title" --repo "${{ github.repository }}"
           else
-            args=(out/manifest.json out/sha256sums.txt)
-            if ls out/foyer-*.nro >/dev/null 2>&1; then
-              args+=(out/foyer-*.nro)
-            fi
             gh release create "$tag" "${args[@]}" \
               --target "${GITHUB_SHA}" \
               --title "$title" \

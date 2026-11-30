@@ -3,9 +3,14 @@
 
 include(FetchContent)
 
+# Pinned to a tagged release rather than floating `develop` — upstream
+# reorganized src/ on develop (src/rapi -> src/api, src/rcheevos ->
+# src/runtime + src/client + src/util) and changed rc_client enum names,
+# which broke every core build simultaneously. Bump intentionally when
+# updating foyer's cheevos.cpp alongside.
 FetchContent_Declare(rcheevos
     GIT_REPOSITORY https://github.com/RetroAchievements/rcheevos.git
-    GIT_TAG        develop
+    GIT_TAG        v12.5.0
     GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(rcheevos)
 
@@ -38,6 +43,12 @@ file(GLOB _RC_SRC
     ${_RC_DIR}/src/rapi/*.c
     ${_RC_DIR}/src/rcheevos/*.c
     ${_RC_DIR}/src/rhash/*.c)
+
+if (NOT _RC_SRC)
+    message(FATAL_ERROR
+        "rcheevos.cmake: no C sources found under ${_RC_DIR}/src — "
+        "check GIT_TAG / upstream directory layout")
+endif()
 
 add_library(rcheevos STATIC ${_RC_SRC})
 
